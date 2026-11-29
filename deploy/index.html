@@ -2292,18 +2292,7 @@ window.tpcTrack = function(name, params){ if (window.GA_ID) gtag('event', name, 
 
   /* ─── GEAR EMBLEM WATERMARKS (brand motif) ─── */
   .hero-left { position: relative; z-index: 2; }
-  .hero::after {
-    content: '';
-    position: absolute;
-    width: 820px; height: 820px;
-    right: -240px; top: 54%;
-    transform: translateY(-50%);
-    background: url('assets/tpc-emblem.png') center/contain no-repeat;
-    opacity: 0.06;
-    pointer-events: none;
-    z-index: 0;
-    animation: slowSpin 110s linear infinite;
-  }
+  /* hero watermark removed: it showed as a ghost logo spinning over the full-bleed BMW photo */
   .page-hero-content { position: relative; z-index: 2; }
   .page-hero::before {
     content: '';
