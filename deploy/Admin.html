@@ -133,7 +133,10 @@
   .fbar{height:100%;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-family:'Bebas Neue',sans-serif;font-size:15px;color:#0c130f;min-width:24px;transition:width .5s cubic-bezier(.2,.8,.2,1);}
   .fbar.New{background:linear-gradient(90deg,#b88717,var(--gold));}
   .fbar.Contacted{background:linear-gradient(90deg,var(--patina-dim),var(--patina-light));}
-  .fbar.Closed{background:linear-gradient(90deg,#3a443e,#5a6a60);color:var(--bone);}
+  .fbar.Closed,.fbar.Done{background:linear-gradient(90deg,#3a443e,#5a6a60);color:var(--bone);}
+  .fbar.Quoted{background:linear-gradient(90deg,#5b4a1e,#c9a24a);}
+  .fbar.Booked{background:linear-gradient(90deg,#1e4a5b,#4aa3c9);}
+  .fbar.Lost{background:linear-gradient(90deg,#4a2222,#8a3a3a);color:var(--bone);}
 
   /* donut */
   .donut-wrap{display:flex;align-items:center;gap:18px;}
@@ -189,7 +192,10 @@
   .lead{border:1px solid var(--iron);background:var(--charcoal);margin-bottom:12px;border-left:3px solid var(--iron);transition:.14s;}
   .lead[data-status="New"]{border-left-color:var(--gold);}
   .lead[data-status="Contacted"]{border-left-color:var(--patina);}
-  .lead[data-status="Closed"]{border-left-color:var(--iron);opacity:.66;}
+  .lead[data-status="Closed"],.lead[data-status="Done"]{border-left-color:var(--iron);opacity:.66;}
+  .lead[data-status="Lost"]{border-left-color:#8a3a3a;opacity:.55;}
+  .lead[data-status="Quoted"]{border-left-color:#c9a24a;}
+  .lead[data-status="Booked"]{border-left-color:#4aa3c9;}
   .lead.sel{outline:1px solid var(--patina);background:#13190f;}
   .lead-head{display:flex;align-items:center;gap:14px;padding:15px 18px;cursor:pointer;}
   .ltype{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;padding:3px 9px;border:1px solid var(--iron);white-space:nowrap;}
@@ -208,7 +214,17 @@
   .pill{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:2px 9px;border-radius:10px;white-space:nowrap;}
   .pill.New{background:rgba(245,184,48,.15);color:var(--gold);}
   .pill.Contacted{background:rgba(56,130,97,.15);color:var(--patina-light);}
-  .pill.Closed{background:var(--iron);color:var(--fog);}
+  .pill.Closed,.pill.Done{background:var(--iron);color:var(--fog);}
+  .pill.Quoted{background:rgba(201,162,74,.16);color:#e2c27a;}
+  .pill.Booked{background:rgba(74,163,201,.16);color:#8fcbe6;}
+  .pill.Lost{background:rgba(138,58,58,.2);color:#d58a8a;}
+  .who-tag{display:inline-block;margin-left:8px;font-family:'Barlow Condensed',sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--patina-light);border:1px solid var(--iron);padding:1px 6px;vertical-align:middle}
+  .wa-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+  .wa-row .lbl{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-right:4px}
+  .sbtn.wa{border-color:#2a7a4f;color:#7fe0a8}
+  .sbtn.wa:hover{background:rgba(37,211,102,.12)}
+  .notes-block select{background:var(--charcoal);border:1px solid var(--iron);color:var(--bone);font-family:'Barlow Condensed',sans-serif;font-size:13px;padding:6px 9px;outline:none;color-scheme:dark}
+  .wa-last{font-size:11px;color:var(--fog);margin-left:6px}
   .lead-detail{display:none;padding:4px 18px 18px;border-top:1px solid rgba(255,255,255,.04);}
   .lead.open .lead-detail{display:block;}
   .dl{display:grid;grid-template-columns:160px 1fr;gap:5px 16px;font-family:'Barlow',sans-serif;font-size:13.5px;margin:14px 0;}
@@ -382,7 +398,10 @@
   <span class="blbl">Set</span>
   <button class="sbtn" data-bulk="New">New</button>
   <button class="sbtn" data-bulk="Contacted">Contacted</button>
-  <button class="sbtn" data-bulk="Closed">Closed</button>
+  <button class="sbtn" data-bulk="Quoted">Quoted</button>
+  <button class="sbtn" data-bulk="Booked">Booked</button>
+  <button class="sbtn" data-bulk="Done">Done</button>
+  <button class="sbtn" data-bulk="Lost">Lost</button>
   <span class="bsep"></span>
   <button class="sbtn" id="bulkCsv">⤓ Export</button>
   <button class="sbtn del" id="bulkDel">🗑 Delete</button>
@@ -402,8 +421,19 @@
 
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const TYPE_LABEL = { build:'Build Brief', enquiry:'Enquiry', callback:'Callback', signup:'New Member' };
-  const STATUSES = ['New','Contacted','Closed'];
-  const META_KEYS = ['admin_notes','followup']; // stored in data but rendered specially, not in the generic field list
+  const STATUSES = ['New','Contacted','Quoted','Booked','Done','Lost'];
+  const OPEN = s => ['New','Contacted','Quoted','Booked'].indexOf(s) !== -1;
+  /* Who a lead can be assigned to — add your front-desk hire here */
+  const TEAM = ['Wishwas','Arun'];
+  /* WhatsApp quick replies: {first} {vehicle} {about} are filled in; "to" = stage the lead moves to when sent */
+  const WA_TEMPLATES = [
+    { k:'ack',    l:'Acknowledge', to:'Contacted', t:'Hi {first}, this is Tribal Punk Customs, Bir. Thanks for your enquiry{about}! We’ll get back to you shortly with details.' },
+    { k:'details',l:'Ask details', to:'Contacted', t:'Hi {first}, thanks for reaching out to Tribal Punk Customs. To plan this right, could you share your car’s model, year, fuel, current km and any existing mods? A photo of the RC helps too.' },
+    { k:'quote',  l:'Send quote',  to:'Quoted',    t:'Hi {first}, here’s our quote for{about_short}:\n\n• Work: \n• Price: ₹\n• Time: \n\nReply here to lock a slot.' },
+    { k:'booked', l:'Confirm slot',to:'Booked',    t:'Hi {first}, your slot at Tribal Punk Customs, Bir is confirmed for ____. See you then!' },
+    { k:'review', l:'Ask review',  to:'Done',      t:'Hi {first}, thanks for trusting Tribal Punk Customs with your {vehicle}! If you’re happy with the work, a quick Google review helps us a lot: https://g.page/r/CaP4kF78kJYnEAI/review' }
+  ];
+  const META_KEYS = ['admin_notes','followup','assigned','wa_log']; // stored in data but rendered specially, not in the generic field list
 
   let _rows = [], _filter = 'all', _search = '', _range = 'all', _sort = 'new';
   let _sel = new Set(), _showAnalytics = true;
@@ -415,8 +445,11 @@
   const startOfToday = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
 
   // ── WhatsApp (desktop→web, mobile→app) ──
-  function waLink(phone){
-    const digits = String(phone||'').replace(/[^0-9]/g,'');
+  function waLink(phone, text){
+    let digits = String(phone||'').replace(/[^0-9]/g,'');
+    if(digits.length===11 && digits[0]==='0') digits = digits.slice(1);
+    if(digits.length===10) digits = '91'+digits;
+    if(text){ const q=encodeURIComponent(text); const isM=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent); return isM ? 'https://wa.me/'+digits+'?text='+q : 'https://web.whatsapp.com/send?phone='+digits+'&text='+q; }
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     return isMobile ? 'https://wa.me/'+digits : 'https://web.whatsapp.com/send?phone='+digits;
   }
@@ -437,6 +470,7 @@
     $('recoverView').style.display='none';
     $('consoleView').classList.add('show');
     $('whoEmail').textContent = email || '';
+    window._adminName = /arun/i.test(email||'') ? 'Arun' : (/wishwas|blckbox|tribal|rawexp/i.test(email||'') ? 'Wishwas' : (email||'').split('@')[0]);
     $('sheetBtn').href = SHEET_VIEW_URL || 'https://sheets.google.com';
     loadLeads();
   }
@@ -529,7 +563,7 @@
     try{
       const { data, error } = await sb.from('requests').select('*').order('created_at',{ascending:false});
       if(error) throw error;
-      _rows = data || [];
+      _rows = (data || []).map(r=>{ if(r.status==='Closed') r.status='Done'; if(!r.status) r.status='New'; return r; });
       _sel.clear();
       render();
     }catch(e){
@@ -549,8 +583,8 @@
 
   // ── counts ──
   function counts(rows){
-    const c = { all:rows.length, New:0, Contacted:0, Closed:0, build:0, enquiry:0, callback:0, signup:0 };
-    rows.forEach(r=>{ c[r.status]=(c[r.status]||0)+1; c[r.type]=(c[r.type]||0)+1; });
+    const c = { all:rows.length, New:0, Contacted:0, Quoted:0, Booked:0, Done:0, Lost:0, build:0, enquiry:0, callback:0, signup:0 };
+    rows.forEach(r=>{ c[r.status]=(c[r.status]||0)+1; c[r.type]=(c[r.type]||0)+1; if(OPEN(r.status)) c.open=(c.open||0)+1; if(isDue(r)) c.due=(c.due||0)+1; });
     return c;
   }
 
@@ -558,10 +592,10 @@
     const cards = [
       { n:c.all, l:'In Range', cls:'' },
       { n:c.New||0, l:'New', cls:'accent' },
-      { n:c.build||0, l:'Build Briefs', cls:'' },
-      { n:(c.enquiry||0)+(c.callback||0), l:'Enquiries', cls:'' },
-      { n:c.signup||0, l:'Members', cls:'green' },
-      { n:c.Closed||0, l:'Closed', cls:'' }
+      { n:c.open||0, l:'Open', cls:'' },
+      { n:c.due||0, l:'Follow-up Due', cls:(c.due?'accent':'') },
+      { n:(c.Quoted||0)+(c.Booked||0), l:'Quoted / Booked', cls:'' },
+      { n:c.Done||0, l:'Done', cls:'green' }
     ];
     $('stats').innerHTML = cards.map(s=>
       '<div class="stat '+s.cls+'"><div class="n">'+s.n+'</div><div class="l">'+s.l+'</div></div>').join('');
@@ -579,7 +613,7 @@
   function funnelHTML(rows){
     const total = rows.length || 1;
     const c = counts(rows);
-    const stages = [['New',c.New||0],['Contacted',c.Contacted||0],['Closed',c.Closed||0]];
+    const stages = STATUSES.map(s=>[s,c[s]||0]);
     const bars = stages.map(([s,n])=>{
       const pct = Math.max(4, Math.round(n/total*100));
       return '<div class="frow"><span class="fl">'+s+'</span><div class="ftrack"><div class="fbar '+s+'" style="width:'+pct+'%">'+n+'</div></div></div>';
@@ -589,7 +623,7 @@
 
   function donutHTML(rows){
     const c = counts(rows); const total = rows.length || 1;
-    const seg = [['New',c.New||0,'var(--gold)'],['Contacted',c.Contacted||0,'var(--patina-light)'],['Closed',c.Closed||0,'#5a6a60']];
+    const seg = [['New',c.New||0,'var(--gold)'],['Contacted',c.Contacted||0,'var(--patina-light)'],['Quoted',c.Quoted||0,'#c9a24a'],['Booked',c.Booked||0,'#4aa3c9'],['Done',c.Done||0,'#5a6a60'],['Lost',c.Lost||0,'#8a3a3a']];
     let acc=0; const stops=[];
     seg.forEach(([,n,col])=>{ const from=acc/total*360; acc+=n; const to=acc/total*360; stops.push(col+' '+from.toFixed(1)+'deg '+to.toFixed(1)+'deg'); });
     const grad = 'conic-gradient('+stops.join(',')+')';
@@ -648,13 +682,25 @@
 
   // ── filters ──
   function renderFilters(c){
-    const f = [['all','All'],['New','New'],['Contacted','Contacted'],['Closed','Closed'],
+    const f = [['all','All'],['open','Open'],['due','Follow-up due'],...STATUSES.map(s=>[s,s]),
                ['build','Builds'],['enquiry','Enquiries'],['callback','Callbacks'],['signup','Members']];
     $('filters').innerHTML = f.map(([k,l])=>
       '<button class="fchip '+(_filter===k?'on':'')+'" data-f="'+k+'">'+l+(c[k]?' · '+c[k]:'')+'</button>').join('');
     $('filters').querySelectorAll('.fchip').forEach(b=>b.addEventListener('click',()=>{ _filter=b.dataset.f; render(); }));
   }
 
+  function isDue(r){ const f=(r.data||{}).followup; return !!f && OPEN(r.status) && new Date(f).getTime()<=startOfToday().getTime(); }
+  function matchFilter(r){
+    if(_filter==='open') return OPEN(r.status);
+    if(_filter==='due') return isDue(r);
+    return r.status===_filter || r.type===_filter;
+  }
+  function fillTpl(t, r){
+    const d=r.data||{}; const name=String(r.name||d.name||'').trim(); const first=name.split(/\s+/)[0]||'there';
+    const veh=String(r.vehicle||d.vehicle||[d.brand,d.model].filter(Boolean).join(' ')||'').trim();
+    return t.replace(/\{first\}/g,first).replace(/\{vehicle\}/g,veh||'car')
+            .replace(/\{about\}/g,veh?' about your '+veh:'').replace(/\{about_short\}/g,veh?' your '+veh:' your car');
+  }
   function matchSearch(r){
     if(!_search) return true;
     const d=r.data||{};
@@ -664,7 +710,7 @@
 
   // ── sort ──
   function sortRows(list){
-    const order = {New:0,Contacted:1,Closed:2};
+    const order = {New:0,Contacted:1,Quoted:2,Booked:3,Done:4,Lost:5};
     const arr = list.slice();
     const t = r => new Date(r.created_at).getTime();
     const nm = r => (r.name || (r.data||{}).name || r.email || '').toLowerCase();
@@ -687,7 +733,7 @@
     renderStats(c);
     renderAnalytics(dr);
     renderFilters(c);
-    let list = dr.filter(r => _filter==='all' ? true : (r.status===_filter || r.type===_filter));
+    let list = dr.filter(r => _filter==='all' ? true : matchFilter(r));
     list = list.filter(matchSearch);
     list = sortRows(list);
     // prune selections no longer visible
@@ -708,7 +754,7 @@
   function fuFlag(r){
     const f = (r.data||{}).followup;
     if(!f) return '';
-    const due = new Date(f).getTime() <= startOfToday().getTime() && r.status!=='Closed';
+    const due = new Date(f).getTime() <= startOfToday().getTime() && OPEN(r.status);
     const lbl = new Date(f).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
     return '<span class="fu-flag '+(due?'due':'set')+'">'+(due?'⚑ Due ':'⚑ ')+esc(lbl)+'</span>';
   }
@@ -725,6 +771,14 @@
     const mail = email ? '<a class="sbtn reply" href="mailto:'+esc(email)+'?subject=Tribal%20Punk%20Customs%20%E2%80%94%20your%20'+esc(TYPE_LABEL[r.type]||r.type)+'">Email</a>' : '';
     const tel = ph ? '<a class="sbtn reply" href="tel:'+String(ph).replace(/\s/g,'')+'">Call</a>' : '';
     const wa = ph ? '<a class="sbtn reply" target="_blank" rel="noopener" href="'+waLink(ph)+'">WhatsApp</a>' : '';
+    const log = d.wa_log||[]; const lastWa = log.length ? log[log.length-1] : null;
+    const waRow = ph ? '<div class="wa-row"><span class="lbl">WhatsApp</span>'
+        + WA_TEMPLATES.map(t=>'<a class="sbtn wa js-wa" target="_blank" rel="noopener" data-k="'+t.k+'" href="'+esc(waLink(ph, fillTpl(t.t, r)))+'">'+esc(t.l)+'</a>').join('')
+        + (lastWa ? '<span class="wa-last">Last: '+esc(lastWa.l)+' · '+esc(new Date(lastWa.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))+(lastWa.by?' by '+esc(lastWa.by):'')+'</span>' : '')
+        + '</div>' : '';
+    const asg = d.assigned||'';
+    const asgSel = '<div class="nb-fu"><label>Owner</label><select class="js-asg"><option value="">Unassigned</option>'+TEAM.map(n=>'<option'+(asg===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';
+    const whoTag = asg ? '<span class="who-tag">'+esc(asg)+'</span>' : '';
     const sel = _sel.has(String(r.id));
     const notes = d.admin_notes || '';
     const noteDot = notes ? '<span class="note-dot">✎ note</span>' : '';
@@ -732,14 +786,15 @@
       +'<div class="lead-head">'
         +'<span class="cbx js-sel'+(sel?' on':'')+'"></span>'
         +'<span class="ltype '+esc(r.type)+' js-toggle">'+esc(TYPE_LABEL[r.type]||r.type)+'</span>'
-        +'<div class="lhead-main js-toggle"><div class="lwho">'+esc(who)+fuFlag(r)+noteDot+'</div><div class="lsub">'+esc(String(sub).slice(0,84))+'</div></div>'
+        +'<div class="lhead-main js-toggle"><div class="lwho">'+esc(who)+whoTag+fuFlag(r)+noteDot+'</div><div class="lsub">'+esc(String(sub).slice(0,84))+'</div></div>'
         +'<span class="pill '+esc(r.status)+' js-toggle">'+esc(r.status)+'</span>'
         +'<div class="lmeta js-toggle">'+when+'<br>'+esc(String(r.id).slice(0,8))+'</div>'
       +'</div>'
       +'<div class="lead-detail">'
+        +waRow
         +'<dl class="dl">'+rows+'</dl>'
         +'<div class="notes-block">'
-          +'<div class="nb-top"><label>Internal Notes</label>'
+          +'<div class="nb-top"><label>Internal Notes</label>'+asgSel
             +'<div class="nb-fu"><label>Follow-up</label><input type="date" class="js-fu" value="'+esc(d.followup||'')+'"></div>'
           +'</div>'
           +'<textarea class="js-notes" placeholder="Private notes, next steps, quote sent…">'+esc(notes)+'</textarea>'
@@ -761,6 +816,8 @@
       card.querySelector('.js-sel').addEventListener('click', e=>{ e.stopPropagation(); toggleSel(id); });
       card.querySelectorAll('.js-status').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); setStatus(id, b.dataset.s); }));
       card.querySelector('.js-savenotes').addEventListener('click', e=>{ e.stopPropagation(); saveNotes(id, card); });
+      card.querySelectorAll('.js-wa').forEach(a=>a.addEventListener('click', e=>{ e.stopPropagation(); logWa(id, a.dataset.k); }));
+      const asel = card.querySelector('.js-asg'); if(asel){ asel.addEventListener('click', e=>e.stopPropagation()); asel.addEventListener('change', ()=>saveNotes(id, card)); }
       const del = card.querySelector('.js-del');
       if(del) del.addEventListener('click', e=>{ e.stopPropagation(); removeLead(id); });
     });
@@ -775,7 +832,8 @@
     const notes = card.querySelector('.js-notes').value;
     const fu = card.querySelector('.js-fu').value;
     const r=_rows.find(x=>String(x.id)===String(id)); if(!r) return;
-    const data = Object.assign({}, r.data||{}, { admin_notes:notes, followup:fu });
+    const asgEl = card.querySelector('.js-asg');
+    const data = Object.assign({}, r.data||{}, { admin_notes:notes, followup:fu, assigned: asgEl ? asgEl.value : ((r.data||{}).assigned||'') });
     const btn = card.querySelector('.js-savenotes'); const lbl=btn.textContent; btn.disabled=true; btn.textContent='Saving…';
     try{ const { error } = await sb.from('requests').update({ data }).eq('id', id); if(error) throw error; r.data=data; }
     catch(e){ btn.disabled=false; btn.textContent=lbl; alert('Couldn\u2019t save: '+(e.message||e)); return; }
@@ -783,7 +841,18 @@
     const saved = card.querySelector('.nb-saved'); saved.classList.add('show'); setTimeout(()=>saved.classList.remove('show'),1600);
     // refresh flags/dot without collapsing this card
     const head = card.querySelector('.lhead-main .lwho');
-    if(head){ head.innerHTML = esc(r.name||data.name||r.email||'Unknown')+fuFlag(r)+(notes?'<span class="note-dot">✎ note</span>':''); }
+    if(head){ head.innerHTML = esc(r.name||data.name||r.email||'Unknown')+(data.assigned?'<span class="who-tag">'+esc(data.assigned)+'</span>':'')+fuFlag(r)+(notes?'<span class="note-dot">✎ note</span>':''); }
+  }
+  /* WhatsApp quick reply opened: log it and move the lead forward (never backwards) */
+  async function logWa(id, k){
+    const r=_rows.find(x=>String(x.id)===String(id)); if(!r) return;
+    const t=WA_TEMPLATES.find(x=>x.k===k); if(!t) return;
+    const data = Object.assign({}, r.data||{});
+    data.wa_log = (data.wa_log||[]).concat([{ k:t.k, l:t.l, at:new Date().toISOString(), by:(window._adminName||'') }]).slice(-30);
+    const upd = { data };
+    if(r.status!=='Lost' && STATUSES.indexOf(t.to) > STATUSES.indexOf(r.status)) upd.status = t.to;
+    try{ const { error } = await sb.from('requests').update(upd).eq('id', id); if(error) throw error; r.data=data; if(upd.status) r.status=upd.status; }catch(e){ console.warn(e); }
+    setTimeout(()=>{ const open=[...document.querySelectorAll('.lead.open')].map(c=>c.dataset.id); render(); open.forEach(i=>{ const c=document.querySelector('.lead[data-id="'+i+'"]'); if(c) c.classList.add('open'); }); }, 300);
   }
   async function removeLead(id){
     if(!confirm('Delete this lead permanently?')) return;
@@ -796,7 +865,7 @@
   // ════════ SELECTION / BULK ════════
   function toggleSel(id){ id=String(id); if(_sel.has(id)) _sel.delete(id); else _sel.add(id); render(); }
   function currentList(){
-    let list = rangeRows().filter(r => _filter==='all'?true:(r.status===_filter||r.type===_filter)).filter(matchSearch);
+    let list = rangeRows().filter(r => _filter==='all'?true:matchFilter(r)).filter(matchSearch);
     return sortRows(list);
   }
   function updateSelAll(list){
